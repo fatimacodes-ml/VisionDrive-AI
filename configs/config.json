@@ -1,0 +1,15 @@
+{
+    "camera_index":0,
+    "detection_confidence":0.7,
+    "tracking_confidence":0.7,
+    "gesture_hold_frames":3,
+    "mirror_camera":true,
+    "show_debug_overlay":true,
+    "keys":{
+        "accelerate":"w",
+        "brake":"space",
+        "left":"a",
+        "right":"d",
+        "reverse": "s"
+    }
+}

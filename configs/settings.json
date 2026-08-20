@@ -1,0 +1,28 @@
+{
+    "camera": {
+        "camera_index": 0,
+        "width": 640,
+        "height": 480,
+        "fps": 30,
+        "brightness": 0.5,
+        "auto_reconnect": true
+    },
+
+    "tracking": {
+        "max_num_hands": 1,
+        "detection_confidence": 0.8,
+        "tracking_confidence": 0.8
+    },
+
+    "display": {
+        "show_fps": true,
+        "show_landmarks": true,
+        "show_bounding_box": true,
+        "show_finger_status": true
+    },
+
+    "performance": {
+        "frame_skip": 0,
+        "target_fps": 30
+    }
+}
