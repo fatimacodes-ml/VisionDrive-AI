@@ -54,8 +54,13 @@ class GestureDetector:
         tracking_confidence=0.7
     ):
 
-        self.left_zone_end = 0.37
-        self.right_zone_start = 0.63
+        self.left_zone_end = 0.42
+        self.right_zone_start = 0.58
+                # Circular steering parameters
+        self.circle_center_x = 0.50
+        self.circle_center_y = 0.50
+        self.circle_radius = 0.35
+        self.circle_dead_zone = 0.08
 
         # MediaPipe Tasks API
         base_options = mp.tasks.BaseOptions(
@@ -113,6 +118,37 @@ class GestureDetector:
 
         return ZONE_CENTER
 
+    def _get_circular_steering(self, wrist_x, wrist_y):
+        """
+        Calculate steering direction from circular wrist position.
+
+        Returns:
+            steering direction and angle.
+        """
+
+        dx = wrist_x - self.circle_center_x
+        dy = wrist_y - self.circle_center_y
+
+        distance = math.sqrt(
+            dx ** 2 + dy ** 2
+        )
+
+        # Center dead zone = neutral
+        if distance < self.circle_dead_zone:
+            return ZONE_CENTER, 0.0, distance
+
+        # Left / right based on horizontal circular position
+        if dx < 0:
+            steering = ZONE_LEFT
+        else:
+            steering = ZONE_RIGHT
+
+        angle = math.degrees(
+            math.atan2(-dy, dx)
+        )
+
+        return steering, angle, distance
+        
     def process(self, frame_bgr):
         """
         Process one BGR camera frame.
@@ -128,7 +164,34 @@ class GestureDetector:
         frame = frame_bgr
 
         height, width = frame.shape[:2]
+                # ------------------------------------------------
+        # Circular steering guide
+        # ------------------------------------------------
+        circle_center_px = (
+            int(self.circle_center_x * width),
+            int(self.circle_center_y * height)
+        )
 
+        circle_radius_px = int(
+            self.circle_radius * min(width, height)
+        )
+
+        cv2.circle(
+            frame,
+            circle_center_px,
+            circle_radius_px,
+            (255, 255, 255),
+            2
+        )
+
+        # Center point
+        cv2.circle(
+            frame,
+            circle_center_px,
+            6,
+            (0, 255, 255),
+            -1
+        )
         # ------------------------------------------------
         # Zone boundaries
         # ------------------------------------------------
@@ -316,7 +379,15 @@ class GestureDetector:
         wrist_x = wrist.x
 
         zone = self._get_zone(wrist_x)
-
+                # ------------------------------------------------
+        # Circular steering
+        # ------------------------------------------------
+        circular_zone, steering_angle, steering_distance = (
+            self._get_circular_steering(
+                wrist.x,
+                wrist.y
+            )
+        )
         # ------------------------------------------------
         # Wrist pixel position
         # ------------------------------------------------
@@ -369,14 +440,46 @@ class GestureDetector:
             (255, 255, 255),
             2
         )
+        cv2.putText(
+            frame,
+            f"Circular: {circular_zone}",
+            (20, 110),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.8,
+            (255, 255, 255),
+            2
+        )
 
+        cv2.putText(
+            frame,
+            f"Angle: {steering_angle:.1f}",
+            (20, 145),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.7,
+            (255, 255, 255),
+            2
+        )
+
+        cv2.putText(
+            frame,
+            f"Distance: {steering_distance:.2f}",
+            (20, 175),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.7,
+            (255, 255, 255),
+            2
+        )
         return {
             "gesture": gesture,
             "zone": zone,
+            "circular_zone": circular_zone,
+            "steering_angle": steering_angle,
+            "steering_distance": steering_distance,
             "hand_found": True,
             "wrist_x": wrist_x,
             "annotated_frame": frame
         }
+        
 
     def close(self):
         """Release MediaPipe resources."""

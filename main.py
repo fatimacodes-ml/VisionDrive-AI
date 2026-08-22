@@ -20,6 +20,7 @@ from core.gesture_detector import (
 )
 from core.key_mapper import KeyMapper
 
+
 def load_key_bindings(config_path):
     """Load current keyboard mappings from config.json."""
 
@@ -32,17 +33,23 @@ def load_key_bindings(config_path):
     except (FileNotFoundError, json.JSONDecodeError):
         return None
 
+
 def gesture_to_actions(gesture, zone):
     """Convert gesture + zone into controller actions."""
 
     actions = set()
 
-    # Open palm = Brake
-    if gesture == GESTURE_OPEN_PALM:
+    # ---------------------------------
+    # INDEX POINT = BRAKE
+    # ---------------------------------
+    if gesture == GESTURE_INDEX_POINT:
         actions.add("brake")
 
-    # Fist = Accelerate + steering
+    # ---------------------------------
+    # FIST = ACCELERATE + STEERING
+    # ---------------------------------
     elif gesture == GESTURE_FIST:
+
         actions.add("accelerate")
 
         if zone == ZONE_LEFT:
@@ -51,8 +58,12 @@ def gesture_to_actions(gesture, zone):
         elif zone == ZONE_RIGHT:
             actions.add("right")
 
-    # Index finger = Steering
-    elif gesture == GESTURE_INDEX_POINT:
+    # ---------------------------------
+    # OPEN PALM = REVERSE + STEERING
+    # ---------------------------------
+    elif gesture == GESTURE_OPEN_PALM:
+
+        actions.add("reverse")
 
         if zone == ZONE_LEFT:
             actions.add("left")
@@ -62,52 +73,77 @@ def gesture_to_actions(gesture, zone):
 
     return actions
 
+
 def main():
 
+    # ---------------------------------
     # Load configuration
+    # ---------------------------------
     config_path = "configs/config.json"
 
     with open(config_path, "r") as file:
         config = json.load(file)
 
-    # Number of same frames required for stable gesture
-    hold_frames_needed = config.get("gesture_hold_frames", 3)
+    hold_frames_needed = config.get(
+        "gesture_hold_frames",
+        3
+    )
 
-    # Key bindings
-    key_bindings = config.get("keys", {})
+    key_bindings = config.get(
+        "keys",
+        {}
+    )
 
+    # ---------------------------------
+    # Camera
+    # ---------------------------------
     camera = CameraManager()
 
+    # ---------------------------------
+    # Gesture Detector
+    # ---------------------------------
     detector = GestureDetector(
         detection_confidence=config.get(
-            "detection_confidence", 0.7
+            "detection_confidence",
+            0.7
         ),
         tracking_confidence=config.get(
-            "tracking_confidence", 0.7
+            "tracking_confidence",
+            0.7
         ),
     )
 
+    # ---------------------------------
+    # Keyboard Mapper
+    # ---------------------------------
     key_mapper = KeyMapper(key_bindings)
+
     last_key_bindings = key_bindings.copy()
 
-    # Gesture history for debounce
+    # ---------------------------------
+    # Gesture history
+    # ---------------------------------
     gesture_history = collections.deque(
         maxlen=hold_frames_needed
     )
 
     try:
-
         camera.start()
 
         print("[INFO] VisionDrive AI started.")
         print("[INFO] Press Q to quit.")
 
+
         while True:
+        
+
+       
 
             loop_start = time.perf_counter()
-                    # -------------------------
+
+            # ---------------------------------
             # Runtime key mapping reload
-            # -------------------------
+            # ---------------------------------
             current_key_bindings = load_key_bindings(
                 config_path
             )
@@ -117,10 +153,8 @@ def main():
                 and current_key_bindings != last_key_bindings
             ):
 
-                # Release old held keys first
                 key_mapper.release_all()
 
-                # Apply new mapping
                 key_mapper.key_bindings = (
                     current_key_bindings
                 )
@@ -132,47 +166,61 @@ def main():
                 print(
                     "[INFO] Keyboard mapping updated."
                 )
-            # -------------------------
+
+            # ---------------------------------
             # Camera
-            # -------------------------
+            # ---------------------------------
             capture_start = time.perf_counter()
 
             frame = camera.read_frame()
 
             capture_time = (
-                time.perf_counter() - capture_start
+                time.perf_counter()
+                - capture_start
             )
 
             if frame is None:
-                print("[WARNING] Failed to read frame.")
+                print(
+                    "[WARNING] Failed to read frame."
+                )
                 break
 
-            # -------------------------
+            # ---------------------------------
             # Mirror camera
-            # -------------------------
-            if config.get("mirror_camera", True):
-                frame = cv2.flip(frame, 1)
+            # ---------------------------------
+            if config.get(
+                "mirror_camera",
+                True
+            ):
+                frame = cv2.flip(
+                    frame,
+                    1
+                )
 
-            # -------------------------
+            # ---------------------------------
             # Gesture detection
-            # -------------------------
+            # ---------------------------------
             detection_start = time.perf_counter()
 
             result = detector.process(frame)
 
             detection_time = (
-                time.perf_counter() - detection_start
+                time.perf_counter()
+                - detection_start
             )
 
+            # Use detector's annotated frame
             frame = result["annotated_frame"]
 
             gesture = result["gesture"]
             zone = result["zone"]
 
-            # -------------------------
+            # ---------------------------------
             # Gesture history / debounce
-            # -------------------------
-            gesture_history.append(gesture)
+            # ---------------------------------
+            gesture_history.append(
+                gesture
+            )
 
             stable_actions = set()
 
@@ -182,119 +230,200 @@ def main():
                 and len(set(gesture_history)) == 1
             ):
 
-                stable_gesture = gesture_history[0]
+                stable_gesture = (
+                    gesture_history[0]
+                )
 
                 stable_actions = gesture_to_actions(
                     stable_gesture,
                     zone
                 )
 
-            # -------------------------
+            # ---------------------------------
             # Keyboard actions
-            # -------------------------
+            # ---------------------------------
             key_mapper.set_active_actions(
                 stable_actions
             )
-                        # -------------------------
-            # Active action / key display
-            # -------------------------
-            active_key_text = "None"
-
-            if stable_actions:
-                active_keys = []
-
-                for action in stable_actions:
-                    key = key_mapper.key_bindings.get(action)
-
-                    if key:
-                        active_keys.append(
-                            f"{action.upper()} = {key.upper()}"
-                        )
-
-                if active_keys:
-                    active_key_text = " | ".join(active_keys)
-
-            cv2.putText(
-                frame,
-                f"Action: {active_key_text}",
-                (20, 210),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.65,
-                (0, 255, 255),
-                2
+            print(
+                f"[ACTION] {stable_actions}"
             )
-            # -------------------------
-            # FPS calculation
-            # -------------------------
+            # ---------------------------------
+            # FPS
+            # ---------------------------------
             loop_time = (
-                time.perf_counter() - loop_start
+                time.perf_counter()
+                - loop_start
             )
 
             if loop_time > 0:
-                actual_fps = 1 / loop_time
+                actual_fps = 1.0 / loop_time
             else:
-                actual_fps = 0
+                actual_fps = 0.0
 
-            # -------------------------
-            # Diagnostic information
-            # -------------------------
+            # ---------------------------------
+            # Frame dimensions
+            # ---------------------------------
+            height, width = frame.shape[:2]
+
+            # =================================================
+            # CLEAN DEBUG OVERLAY
+            # =================================================
+
+            # Background panel for diagnostic information
+            overlay = frame.copy()
+
+            cv2.rectangle(
+                overlay,
+                (10, 10),
+                (300, 125),
+                (0, 0, 0),
+                -1
+            )
+
+            # Make panel slightly transparent
+            cv2.addWeighted(
+                overlay,
+                0.55,
+                frame,
+                0.45,
+                0,
+                frame
+            )
+
+            # ---------------------------------
+            # FPS
+            # ---------------------------------
             cv2.putText(
                 frame,
                 f"FPS: {actual_fps:.1f}",
-                (20, 110),
+                (20, 35),
                 cv2.FONT_HERSHEY_SIMPLEX,
-                1,
+                0.55,
                 (0, 255, 0),
                 2,
+                cv2.LINE_AA
             )
 
+            # ---------------------------------
+            # Capture time
+            # ---------------------------------
             cv2.putText(
                 frame,
                 f"Capture: {capture_time * 1000:.1f} ms",
-                (20, 145),
+                (20, 65),
                 cv2.FONT_HERSHEY_SIMPLEX,
-                0.6,
+                0.50,
                 (255, 255, 255),
-                2,
+                1,
+                cv2.LINE_AA
+            )
+
+            # ---------------------------------
+            # Detection time
+            # ---------------------------------
+            cv2.putText(
+                frame,
+                f"Detection: {detection_time * 1000:.1f} ms",
+                (20, 90),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.50,
+                (255, 255, 255),
+                1,
+                cv2.LINE_AA
+            )
+
+            # ---------------------------------
+            # Gesture
+            # ---------------------------------
+            gesture_name = str(
+                gesture
+            ).replace(
+                "_",
+                " "
+            ).upper()
+
+            cv2.putText(
+                frame,
+                f"Gesture: {gesture_name}",
+                (20, 115),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.50,
+                (0, 255, 255),
+                1,
+                cv2.LINE_AA
+            )
+
+            # ---------------------------------
+            # Current action
+            # ---------------------------------
+            if stable_actions:
+
+                action_text = " + ".join(
+                    sorted(stable_actions)
+                ).upper()
+
+            else:
+
+                action_text = "NONE"
+
+            # Bottom-left action display
+            cv2.rectangle(
+                frame,
+                (10, height - 55),
+                (330, height - 10),
+                (0, 0, 0),
+                -1
             )
 
             cv2.putText(
                 frame,
-                f"Detection: {detection_time * 1000:.1f} ms",
-                (20, 175),
+                f"Action: {action_text}",
+                (20, height - 25),
                 cv2.FONT_HERSHEY_SIMPLEX,
-                0.6,
-                (255, 255, 255),
+                0.55,
+                (0, 255, 255),
                 2,
+                cv2.LINE_AA
             )
 
-            # -------------------------
-            # Display
-            # -------------------------
+            # =================================================
+            # DISPLAY
+            # =================================================
+
             cv2.imshow(
                 "VisionDrive AI - Camera Test",
                 frame
             )
 
+            # ---------------------------------
+            # Quit
+            # ---------------------------------
             if cv2.waitKey(1) & 0xFF == ord("q"):
                 break
 
     except Exception as error:
 
-        print(f"[ERROR] {error}")
+        print(
+            f"[ERROR] {error}"
+        )
 
     finally:
 
-        # Release all held keyboard keys
+        # Release keyboard keys
         key_mapper.release_all()
 
-        # Close MediaPipe
+        # Close detector
         detector.close()
 
-        # Release camera
+        # Stop camera
         camera.stop()
 
-        print("[INFO] VisionDrive AI stopped.")
+        cv2.destroyAllWindows()
+
+        print(
+            "[INFO] VisionDrive AI stopped."
+        )
 
 
 if __name__ == "__main__":
