@@ -36,11 +36,20 @@ class SettingsUI:
     """Runtime keyboard mapping settings."""
 
     def __init__(self, root):
-
         self.root = root
-        self.root.title("VisionDrive AI - Key Mapping")
-        self.root.geometry("420x350")
-        self.root.resizable(False, False)
+
+        self.root.title(
+            "VisionDrive AI - Key Mapping"
+        )
+
+        self.root.geometry(
+            "450x400"
+        )
+
+        self.root.resizable(
+            False,
+            False
+        )
 
         self.config = self.load_config()
 
@@ -49,9 +58,28 @@ class SettingsUI:
         self.create_ui()
 
     def load_config(self):
+        """Load current configuration."""
 
-        with open(CONFIG_PATH, "r") as file:
-            return json.load(file)
+        try:
+            with open(
+                CONFIG_PATH,
+                "r"
+            ) as file:
+                return json.load(file)
+
+        except (
+            FileNotFoundError,
+            json.JSONDecodeError
+        ):
+            return {
+                "keys": {
+                    "accelerate": "w",
+                    "brake": "space",
+                    "left": "a",
+                    "right": "d",
+                    "reverse": "s",
+                }
+            }
 
     def create_ui(self):
 
@@ -60,27 +88,43 @@ class SettingsUI:
             text="VisionDrive AI",
             font=("Arial", 18, "bold")
         )
-        title.pack(pady=(15, 5))
+
+        title.pack(
+            pady=(20, 5)
+        )
 
         subtitle = tk.Label(
             self.root,
             text="Select keyboard keys for each action",
             font=("Arial", 10)
         )
-        subtitle.pack(pady=(0, 15))
 
-        frame = tk.Frame(self.root)
+        subtitle.pack(
+            pady=(0, 20)
+        )
+
+        frame = tk.Frame(
+            self.root
+        )
+
         frame.pack()
 
+        # IMPORTANT:
+        # These action names must match
+        # main.py and KeyMapper.
+
         actions = [
-            ("Accelerate", "up"),
+            ("Accelerate", "accelerate"),
             ("Brake", "brake"),
             ("Left", "left"),
             ("Right", "right"),
             ("Reverse", "reverse"),
         ]
 
-        for row, (label_text, action) in enumerate(actions):
+        for row, (
+            label_text,
+            action
+        ) in enumerate(actions):
 
             label = tk.Label(
                 frame,
@@ -89,16 +133,19 @@ class SettingsUI:
                 anchor="w",
                 font=("Arial", 11)
             )
+
             label.grid(
                 row=row,
                 column=0,
                 padx=10,
-                pady=7
+                pady=8
             )
 
-            current_key = self.config.get(
-                "keys", {}
-            ).get(action, "")
+            current_key = (
+                self.config
+                .get("keys", {})
+                .get(action, "")
+            )
 
             variable = tk.StringVar(
                 value=current_key
@@ -118,41 +165,68 @@ class SettingsUI:
                 row=row,
                 column=1,
                 padx=10,
-                pady=7
+                pady=8
             )
 
         save_button = tk.Button(
             self.root,
-            text="Save Key Mapping",
+            text="Save & Continue",
             command=self.save_config,
             width=20,
             font=("Arial", 10, "bold")
         )
-        save_button.pack(pady=20)
+
+        save_button.pack(
+            pady=25
+        )
 
     def save_config(self):
+        """Save selected keyboard mappings."""
+
+        if "keys" not in self.config:
+            self.config["keys"] = {}
 
         for action, variable in self.key_vars.items():
 
+            selected_key = variable.get().strip()
+
+            if not selected_key:
+                messagebox.showwarning(
+                    "Missing Key",
+                    f"Please select a key for {action}."
+                )
+                return
+
             self.config["keys"][action] = (
-                variable.get()
+                selected_key
             )
 
-        with open(
-            CONFIG_PATH,
-            "w"
-        ) as file:
+        try:
 
-            json.dump(
-                self.config,
-                file,
-                indent=4
+            with open(
+                CONFIG_PATH,
+                "w"
+            ) as file:
+
+                json.dump(
+                    self.config,
+                    file,
+                    indent=4
+                )
+
+            messagebox.showinfo(
+                "Saved",
+                "Keyboard mapping saved successfully."
             )
 
-        messagebox.showinfo(
-            "Saved",
-            "Keyboard mapping saved successfully."
-        )
+            self.root.destroy()
+
+        except OSError as error:
+
+            messagebox.showerror(
+                "Save Error",
+                f"Unable to save configuration:\n{error}"
+            )
 
 
 def main():

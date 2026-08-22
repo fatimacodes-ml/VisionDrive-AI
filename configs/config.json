@@ -6,10 +6,10 @@
     "mirror_camera": true,
     "show_debug_overlay": true,
     "keys": {
-        "accelerate": "up",
-        "brake": "space",
-        "left": "a",
-        "right": "d",
-        "reverse": "s"
+        "accelerate": "enter",
+        "brake": "e",
+        "left": "d",
+        "right": "f",
+        "reverse": "h"
     }
 }
