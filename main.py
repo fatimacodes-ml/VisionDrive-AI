@@ -7,6 +7,7 @@ Task 1 - Module 3
 import collections
 import json
 import time
+
 import cv2
 import keyboard
 
@@ -88,57 +89,6 @@ def keyboard_setup(config_path, config):
 
     print()
 
-    current_keys = config.get(
-        "keys",
-        {}
-    )
-
-    print(
-        "Current keyboard mapping:"
-    )
-
-    print(
-        f"Accelerate : {current_keys.get('accelerate', 'Not set')}"
-    )
-
-    print(
-        f"Brake      : {current_keys.get('brake', 'Not set')}"
-    )
-
-    print(
-        f"Left       : {current_keys.get('left', 'Not set')}"
-    )
-
-    print(
-        f"Right      : {current_keys.get('right', 'Not set')}"
-    )
-
-    print(
-        f"Reverse    : {current_keys.get('reverse', 'Not set')}"
-    )
-
-    print()
-    print(
-        "Press ENTER to configure keys."
-    )
-    print(
-        "Press ESC to keep the current mapping."
-    )
-
-    while True:
-
-        key = keyboard.read_key()
-
-        if key == "enter":
-            break
-
-        if key == "esc":
-            print()
-            print(
-                "[INFO] Existing keyboard mapping kept."
-            )
-            return config
-
     selected_keys = {}
 
     actions = [
@@ -148,6 +98,10 @@ def keyboard_setup(config_path, config):
         ("right", "Right"),
         ("reverse", "Reverse"),
     ]
+
+    # ---------------------------------------------
+    # Ask user for every key directly
+    # ---------------------------------------------
 
     for action_key, action_name in actions:
 
@@ -160,8 +114,10 @@ def keyboard_setup(config_path, config):
             # -----------------------------------------
             # Prevent duplicate keys
             # -----------------------------------------
+
             if selected_key in selected_keys.values():
 
+                print()
                 print(
                     "[WARNING] This key is already assigned."
                 )
@@ -229,6 +185,7 @@ def gesture_to_actions(gesture, zone):
     # ---------------------------------
     # INDEX POINT = BRAKE
     # ---------------------------------
+
     if gesture == GESTURE_INDEX_POINT:
 
         actions.add("brake")
@@ -236,27 +193,33 @@ def gesture_to_actions(gesture, zone):
     # ---------------------------------
     # FIST = ACCELERATE + STEERING
     # ---------------------------------
+
     elif gesture == GESTURE_FIST:
 
         actions.add("accelerate")
 
         if zone == ZONE_LEFT:
+
             actions.add("left")
 
         elif zone == ZONE_RIGHT:
+
             actions.add("right")
 
     # ---------------------------------
     # OPEN PALM = REVERSE + STEERING
     # ---------------------------------
+
     elif gesture == GESTURE_OPEN_PALM:
 
         actions.add("reverse")
 
         if zone == ZONE_LEFT:
+
             actions.add("left")
 
         elif zone == ZONE_RIGHT:
+
             actions.add("right")
 
     return actions
@@ -285,17 +248,17 @@ def load_key_bindings(config_path):
 
 def main():
 
-    # ---------------------------------
+    # =============================================
     # Load configuration
-    # ---------------------------------
+    # =============================================
 
     config = load_config(
         CONFIG_PATH
     )
 
-    # ---------------------------------
+    # =============================================
     # Keyboard setup BEFORE camera
-    # ---------------------------------
+    # =============================================
 
     config = keyboard_setup(
         CONFIG_PATH,
@@ -312,15 +275,15 @@ def main():
         3
     )
 
-    # ---------------------------------
+    # =============================================
     # Camera
-    # ---------------------------------
+    # =============================================
 
     camera = CameraManager()
 
-    # ---------------------------------
+    # =============================================
     # Gesture Detector
-    # ---------------------------------
+    # =============================================
 
     detector = GestureDetector(
         detection_confidence=config.get(
@@ -333,9 +296,9 @@ def main():
         ),
     )
 
-    # ---------------------------------
+    # =============================================
     # Keyboard Mapper
-    # ---------------------------------
+    # =============================================
 
     key_mapper = KeyMapper(
         key_bindings
@@ -345,9 +308,9 @@ def main():
         key_bindings.copy()
     )
 
-    # ---------------------------------
+    # =============================================
     # Gesture history
-    # ---------------------------------
+    # =============================================
 
     gesture_history = collections.deque(
         maxlen=hold_frames_needed
@@ -366,15 +329,19 @@ def main():
             "[INFO] Press Q to quit."
         )
 
+        # =========================================
+        # Main loop
+        # =========================================
+
         while True:
 
             loop_start = (
                 time.perf_counter()
             )
 
-            # ---------------------------------
+            # -------------------------------------
             # Runtime key mapping reload
-            # ---------------------------------
+            # -------------------------------------
 
             current_key_bindings = (
                 load_key_bindings(
@@ -402,9 +369,9 @@ def main():
                     "[INFO] Keyboard mapping updated."
                 )
 
-            # ---------------------------------
+            # -------------------------------------
             # Camera
-            # ---------------------------------
+            # -------------------------------------
 
             capture_start = (
                 time.perf_counter()
@@ -425,9 +392,9 @@ def main():
 
                 break
 
-            # ---------------------------------
+            # -------------------------------------
             # Mirror camera
-            # ---------------------------------
+            # -------------------------------------
 
             if config.get(
                 "mirror_camera",
@@ -439,9 +406,9 @@ def main():
                     1
                 )
 
-            # ---------------------------------
+            # -------------------------------------
             # Gesture detection
-            # ---------------------------------
+            # -------------------------------------
 
             detection_start = (
                 time.perf_counter()
@@ -468,9 +435,9 @@ def main():
                 "zone"
             ]
 
-            # ---------------------------------
+            # -------------------------------------
             # Gesture history / debounce
-            # ---------------------------------
+            # -------------------------------------
 
             gesture_history.append(
                 gesture
@@ -496,17 +463,17 @@ def main():
                     )
                 )
 
-            # ---------------------------------
+            # -------------------------------------
             # Keyboard actions
-            # ---------------------------------
+            # -------------------------------------
 
             key_mapper.set_active_actions(
                 stable_actions
             )
 
-            # ---------------------------------
-            # Debug information
-            # ---------------------------------
+            # -------------------------------------
+            # Debug
+            # -------------------------------------
 
             print(
                 f"[DEBUG] Gesture: {gesture}, "
@@ -517,9 +484,9 @@ def main():
                 f"[ACTION] {stable_actions}"
             )
 
-            # ---------------------------------
+            # -------------------------------------
             # FPS
-            # ---------------------------------
+            # -------------------------------------
 
             loop_time = (
                 time.perf_counter()
@@ -536,17 +503,17 @@ def main():
 
                 actual_fps = 0.0
 
-            # ---------------------------------
+            # -------------------------------------
             # Frame dimensions
-            # ---------------------------------
+            # -------------------------------------
 
             height, width = (
                 frame.shape[:2]
             )
 
-            # ---------------------------------
+            # =====================================
             # Clean debug overlay
-            # ---------------------------------
+            # =====================================
 
             overlay = frame.copy()
 
@@ -567,7 +534,9 @@ def main():
                 frame
             )
 
+            # -------------------------------------
             # FPS
+            # -------------------------------------
 
             cv2.putText(
                 frame,
@@ -580,7 +549,9 @@ def main():
                 cv2.LINE_AA
             )
 
-            # Capture
+            # -------------------------------------
+            # Capture time
+            # -------------------------------------
 
             cv2.putText(
                 frame,
@@ -594,7 +565,9 @@ def main():
                 cv2.LINE_AA
             )
 
-            # Detection
+            # -------------------------------------
+            # Detection time
+            # -------------------------------------
 
             cv2.putText(
                 frame,
@@ -608,7 +581,9 @@ def main():
                 cv2.LINE_AA
             )
 
+            # -------------------------------------
             # Gesture
+            # -------------------------------------
 
             gesture_name = str(
                 gesture
@@ -628,9 +603,9 @@ def main():
                 cv2.LINE_AA
             )
 
-            # ---------------------------------
+            # -------------------------------------
             # Current action
-            # ---------------------------------
+            # -------------------------------------
 
             if stable_actions:
 
@@ -665,18 +640,18 @@ def main():
                 cv2.LINE_AA
             )
 
-            # ---------------------------------
+            # =====================================
             # Display
-            # ---------------------------------
+            # =====================================
 
             cv2.imshow(
                 "VisionDrive AI - Camera Test",
                 frame
             )
 
-            # ---------------------------------
+            # -------------------------------------
             # Quit
-            # ---------------------------------
+            # -------------------------------------
 
             if (
                 cv2.waitKey(1) & 0xFF
