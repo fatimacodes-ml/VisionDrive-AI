@@ -20,6 +20,18 @@ from core.gesture_detector import (
 )
 from core.key_mapper import KeyMapper
 
+def load_key_bindings(config_path):
+    """Load current keyboard mappings from config.json."""
+
+    try:
+        with open(config_path, "r") as file:
+            config = json.load(file)
+
+        return config.get("keys", {})
+
+    except (FileNotFoundError, json.JSONDecodeError):
+        return None
+
 def gesture_to_actions(gesture, zone):
     """Convert gesture + zone into controller actions."""
 
@@ -76,6 +88,7 @@ def main():
     )
 
     key_mapper = KeyMapper(key_bindings)
+    last_key_bindings = key_bindings.copy()
 
     # Gesture history for debounce
     gesture_history = collections.deque(
@@ -92,7 +105,33 @@ def main():
         while True:
 
             loop_start = time.perf_counter()
+                    # -------------------------
+            # Runtime key mapping reload
+            # -------------------------
+            current_key_bindings = load_key_bindings(
+                config_path
+            )
 
+            if (
+                current_key_bindings is not None
+                and current_key_bindings != last_key_bindings
+            ):
+
+                # Release old held keys first
+                key_mapper.release_all()
+
+                # Apply new mapping
+                key_mapper.key_bindings = (
+                    current_key_bindings
+                )
+
+                last_key_bindings = (
+                    current_key_bindings.copy()
+                )
+
+                print(
+                    "[INFO] Keyboard mapping updated."
+                )
             # -------------------------
             # Camera
             # -------------------------
@@ -156,7 +195,34 @@ def main():
             key_mapper.set_active_actions(
                 stable_actions
             )
+                        # -------------------------
+            # Active action / key display
+            # -------------------------
+            active_key_text = "None"
 
+            if stable_actions:
+                active_keys = []
+
+                for action in stable_actions:
+                    key = key_mapper.key_bindings.get(action)
+
+                    if key:
+                        active_keys.append(
+                            f"{action.upper()} = {key.upper()}"
+                        )
+
+                if active_keys:
+                    active_key_text = " | ".join(active_keys)
+
+            cv2.putText(
+                frame,
+                f"Action: {active_key_text}",
+                (20, 210),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.65,
+                (0, 255, 255),
+                2
+            )
             # -------------------------
             # FPS calculation
             # -------------------------
